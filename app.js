@@ -1,11 +1,12 @@
 'use strict';
-/* Deutsch Trainer B2+ — versión 0.6: biblioteca personal y 12 módulos. Datos locales, IA asistida mediante ChatGPT. */
+/* Deutsch Trainer B2+ — versión 0.8: importación progresiva de vocabulario, archivos PDF locales y adjetivos. */
 const STORAGE_KEY='deutsch_trainer_b2_v1';
+const PDF_VOCAB_STARTER=[{"id":"pdf_adjective_gut","type":"adjective","de":"gut","es":"bueno / buena","level":"A1","positive":"gut","comparative":"besser","superlative":"am besten","forms":{"strong":{"Nom":{"m":"guter","n":"gutes","f":"gute","pl":"gute"},"Gen":{"m":"guten","n":"guten","f":"guter","pl":"guter"},"Dat":{"m":"gutem","n":"gutem","f":"guter","pl":"guten"},"Akk":{"m":"guten","n":"gutes","f":"gute","pl":"gute"}},"weak":{"Nom":{"m":"der gute","n":"das gute","f":"die gute","pl":"die guten"},"Gen":{"m":"des guten","n":"des guten","f":"der guten","pl":"der guten"},"Dat":{"m":"dem guten","n":"dem guten","f":"der guten","pl":"den guten"},"Akk":{"m":"den guten","n":"das gute","f":"die gute","pl":"die guten"}},"mixed":{"Nom":{"m":"ein guter","n":"ein gutes","f":"eine gute","pl":"keine guten"},"Gen":{"m":"eines guten","n":"eines guten","f":"einer guten","pl":"keiner guten"},"Dat":{"m":"einem guten","n":"einem guten","f":"einer guten","pl":"keinen guten"},"Akk":{"m":"einen guten","n":"ein gutes","f":"eine gute","pl":"keine guten"}}},"source":"gut.pdf · Netzverb (CC BY-SA 4.0)","sourceURL":"https://www.verbformen.es/declinacion/adjetivos/gut.htm","license":"CC BY-SA 4.0","sourceNotes":"Traducción añadida para entrenamiento; tablas de declinación del PDF."},{"id":"pdf_noun_elektrofahrrad","type":"noun","de":"das Elektrofahrrad","es":"la bicicleta eléctrica","level":"C2","singular":"Elektrofahrrad","gender":"n","plural":"Elektrofahrräder","genitive":"Elektrofahrrads","genitiveAlternatives":["Elektrofahrrades"],"dativeSingularAlternatives":["Elektrofahrrade"],"dativePlural":"Elektrofahrrädern","adjective":"gut","source":"Elektrofahrrad.pdf · Netzverb (CC BY-SA 4.0)","sourceURL":"https://www.verbformen.es/declinacion/sustantivos/Elektrofahrrad.htm","license":"CC BY-SA 4.0","sourceNotes":"El adjetivo gut se combina con el sustantivo para practicar; no aparece en su PDF."}];
 const PRONOUNS=['ich','du','er / sie / es','wir','ihr','sie / Sie'];
 const CASES=[['Nom','Nominativ'],['Akk','Akkusativ'],['Dat','Dativ'],['Gen','Genitiv']];
 const MODULES={
  verb:{label:'Verbos',icon:'↻',description:'Presente, Perfekt, reflexivos y preposiciones',short:'Conjugación completa'},
- noun:{label:'Declinaciones',icon:'Aa',description:'Artículos, adjetivos y singular/plural',short:'20 formas por ejercicio'},
+ noun:{label:'Declinaciones',icon:'Aa',description:'Adjetivos, sustantivos, artículos y singular/plural',short:'Incluye 48 formas de adjetivos'},
  connector:{label:'Conectores',icon:'⇢',description:'Significado y orden en la oración',short:'B1–B2+'},
  preposition:{label:'Preposiciones',icon:'◈',description:'Construcciones y casos (sin límite fijo)',short:'Verbos con preposición'},
  satzbau:{label:'Satzbau',icon:'⇄',description:'Orden de palabras y verbos',short:'Construir oraciones'},
@@ -113,10 +114,42 @@ const SPEAK_TOPICS=[
  {title:'Gemeinsam einen Ausflug planen',task:'Sie planen mit einem Freund einen Ausflug. Sprechen Sie über Termin, Verkehrsmittel, Kosten und Aktivitäten.'},
  {title:'Online-Shopping',task:'Sollten Menschen häufiger online einkaufen? Nennen Sie Vor- und Nachteile und ein Beispiel aus Ihrem Alltag.'}
 ];
+/* v0.8 — cuatro verbos con flexión verificada: ampliamos el banco a >=10 fichas. */
+const EXTRA_VERBS=[
+ {id:'v_erinnern',type:'verb',de:'sich erinnern',es:'recordar / acordarse de',infinitive:'sich erinnern',present:['erinnere mich','erinnerst dich','erinnert sich','erinnern uns','erinnert euch','erinnern sich'],reflexive:'Sí',auxiliary:'haben',participle:'erinnert',prepositions:[{preposition:'an',case:'Akkusativ',usage:'recuerdo'}],source:'Sicher! B1+; conjugación revisada'},
+ {id:'v_bedanken',type:'verb',de:'sich bedanken',es:'agradecer / dar las gracias',infinitive:'sich bedanken',present:['bedanke mich','bedankst dich','bedankt sich','bedanken uns','bedankt euch','bedanken sich'],reflexive:'Sí',auxiliary:'haben',participle:'bedankt',prepositions:[{preposition:'bei',case:'Dativ',usage:'persona'},{preposition:'für',case:'Akkusativ',usage:'motivo'}],source:'Sicher! B1+; conjugación revisada'},
+ {id:'v_sprechen',type:'verb',de:'sprechen',es:'hablar / conversar',infinitive:'sprechen',present:['spreche','sprichst','spricht','sprechen','sprecht','sprechen'],reflexive:'No',auxiliary:'haben',participle:'gesprochen',prepositions:[{preposition:'mit',case:'Dativ',usage:'interlocutor'},{preposition:'über',case:'Akkusativ',usage:'tema'}],source:'Sicher! B1+; conjugación revisada'},
+ {id:'v_informieren',type:'verb',de:'sich informieren',es:'informarse',infinitive:'sich informieren',present:['informiere mich','informierst dich','informiert sich','informieren uns','informiert euch','informieren sich'],reflexive:'Sí',auxiliary:'haben',participle:'informiert',prepositions:[{preposition:'bei',case:'Dativ',usage:'fuente'},{preposition:'über',case:'Akkusativ',usage:'tema'}],source:'Sicher! B1+; conjugación revisada'}
+];
+const EXTRA_NOUNS=[
+ {id:'n_rechnung',type:'noun',de:'die Rechnung',es:'la factura',singular:'Rechnung',gender:'f',plural:'Rechnungen',genitive:'Rechnung',dativePlural:'Rechnungen',adjective:'gut',source:'Vocabulario trabajado'},
+ {id:'n_aufenthalt',type:'noun',de:'der Aufenthalt',es:'la estancia',singular:'Aufenthalt',gender:'m',plural:'Aufenthalte',genitive:'Aufenthaltes',genitiveAlternatives:['Aufenthalts'],dativePlural:'Aufenthalten',adjective:'gut',source:'Vocabulario trabajado'},
+ {id:'n_zimmer',type:'noun',de:'das Zimmer',es:'la habitación',singular:'Zimmer',gender:'n',plural:'Zimmer',genitive:'Zimmers',dativePlural:'Zimmern',adjective:'schön',source:'Vocabulario trabajado'}
+];
+const PRIME_POSITIONS=[2,3,5,7,11,13,17,19,23,29];
+const POSSESSIVE_STEMS={mein:'mein',dein:'dein',sein:'sein',ihr:'ihr',unser:'unser',euer:'eur',Ihr:'Ihr'};
+const CONNECTOR_PATTERNS=[
+ {s:['Ich bleibe heute zu Hause, ___ ich krank bin.','Sie hat den Termin abgesagt, ___ sie Fieber hatte.','Wir nehmen den Bus, ___ unser Auto kaputt ist.'],a:'weil',alt:['da'],hint:'causa'},
+ {s:['___ es regnet, gehen wir spazieren.','___ er müde war, hat er weitergelernt.','___ die Fahrt teuer war, haben wir sie gebucht.'],a:'obwohl',hint:'contraste con subordinada'},
+ {s:['Ich lerne viel, ___ ich die Prüfung bestehe.','Wir sprechen langsam, ___ alle uns verstehen.','Ich schicke eine E-Mail, ___ du alles schriftlich hast.'],a:'damit',hint:'finalidad con sujeto propio'},
+ {s:['Sie arbeitet, ___ ich zu Hause lerne.','___ ich koche, hört er Musik.','___ es draußen schneit, lesen wir drinnen.'],a:'während',hint:'simultaneidad'},
+ {s:['Er hat wenig Zeit. ___ hilft er uns.','Es ist sehr kalt. ___ gehen wir nach draußen.','Das Hotel war teuer. ___ haben wir es gebucht.'],a:'trotzdem',alt:['dennoch'],hint:'contraste entre oraciones'},
+ {s:['Ich kontrolliere die Rechnung, ___ ich sie bezahle.','Ich lerne die Wörter, ___ ich den Text lese.','Wir trinken Wasser, ___ wir losfahren.'],a:'bevor',hint:'antes de'},
+ {s:['___ ich Feierabend habe, rufe ich dich an.','Wir essen, ___ der Besuch angekommen ist.','Er macht Sport, ___ er aufgestanden ist.'],a:'nachdem',hint:'después de'},
+ {s:['Ich habe viel gelernt, ___ ich die Prüfung bestanden habe.','Er sprach sehr leise, ___ niemand ihn hören konnte.','Der Kurs wurde abgesagt, ___ wir nach Hause fahren mussten.'],a:'sodass',alt:['so dass'],hint:'consecuencia'},
+ {s:['___ du möchtest, können wir uns morgen treffen.','___ das Wetter gut ist, gehen wir in den Park.','___ ich Zeit habe, lese ich das Buch.'],a:'wenn',alt:['falls'],hint:'condición'},
+ {s:['___ ich in Berlin wohne, lerne ich täglich Deutsch.','___ sie in der Firma arbeitet, benutzt sie diese Maschine.','___ wir uns kennen, lernen wir zusammen.'],a:'seitdem',alt:['seit'],hint:'desde que'},
+ {s:['Ich nehme einen Schirm mit, ___ es später regnet.','Wir gehen früher los, ___ der Verkehr stark ist.','Nimm eine Jacke mit, ___ es kalt wird.'],a:'falls',alt:['wenn'],hint:'condición posible'},
+ {s:['___ er mehr übt, desto sicherer spricht er.','___ mehr du liest, desto größer wird dein Wortschatz.','___ früher wir anfangen, desto schneller sind wir fertig.'],a:'je',hint:'comparación correlativa'},
+ {s:['Er möchte wissen, ___ der Kurs morgen stattfindet.','Ich frage mich, ___ ich den Zug noch erreiche.','Sie weiß nicht, ___ die Prüfung schwierig ist.'],a:'ob',hint:'pregunta indirecta sí/no'},
+ {s:['Ich bin zufrieden, ___ die Lehrerin alles erklärt hat.','Er freut sich, ___ seine Bewerbung erfolgreich war.','Sie sagt, ___ sie morgen kommt.'],a:'dass',hint:'subordinada declarativa'}
+];
+let previewPDF=null;
+
 let state=loadState();
 let view='home', currentModule=null, wordQuery='';
 const main=document.getElementById('main');
-function freshState(){return {bank:[...structuredClone(SEED),...structuredClone(REQUIRED_PREPS),...structuredClone(EXTRA_SEED)],index:{verb:0,noun:0,connector:0,preposition:0,satzbau:0,bausteine:0,grammar:0},drafts:{},lastChecks:{},history:[],translationReveal:{},reading:{notes:'',pdfName:'',pdfId:''},writing:{topic:0,mode:'practice',customPrompt:'',drafts:{}},listening:{index:0,answers:{}},speaking:{index:0,notes:{}},createdAt:new Date().toISOString()};}
+function freshState(){return {bank:[...structuredClone(SEED),...structuredClone(REQUIRED_PREPS),...structuredClone(EXTRA_SEED),...structuredClone(EXTRA_VERBS),...structuredClone(EXTRA_NOUNS),...structuredClone(PDF_VOCAB_STARTER)],index:{verb:0,noun:0,connector:0,preposition:0,satzbau:0,bausteine:0,grammar:0},declensionFilter:'all',pdfCatalog:[],primePools:{},declensionMode:'classic',possessiveChoice:'mein',connectorBatch:{ids:[],drafts:{},checked:false,result:null,seen:[]},drafts:{},lastChecks:{},history:[],translationReveal:{},reading:{notes:'',pdfName:'',pdfId:''},writing:{topic:0,mode:'practice',customPrompt:'',drafts:{}},listening:{index:0,answers:{}},speaking:{index:0,notes:{}},createdAt:new Date().toISOString()};}
 function loadState(){try{
  const raw=localStorage.getItem(STORAGE_KEY); if(!raw)return freshState();
  const d=JSON.parse(raw);if(!Array.isArray(d.bank)||!Array.isArray(d.history))return freshState();
@@ -141,6 +174,12 @@ function loadState(){try{
   restored.writing??={topic:0,mode:'practice',customPrompt:'',drafts:{}};restored.writing.drafts??={};
   restored.listening??={index:0,answers:{}};restored.listening.answers??={};
   restored.speaking??={index:0,notes:{}};restored.speaking.notes??={};
+  // 0.7 añade dos fichas verificadas sin afectar los resultados anteriores.
+  for(const entry of PDF_VOCAB_STARTER){if(!restored.bank.some(x=>x.id===entry.id))restored.bank.push(structuredClone(entry));}
+  for(const entry of [...EXTRA_VERBS,...EXTRA_NOUNS]){if(!restored.bank.some(x=>x.id===entry.id))restored.bank.push(structuredClone(entry));}
+  restored.pdfCatalog??=[];restored.declensionFilter??='all';
+  restored.primePools??={};restored.declensionMode??='classic';restored.possessiveChoice??='mein';
+  restored.connectorBatch??={ids:[],drafts:{},checked:false,result:null,seen:[]};
   return restored;
  }catch(e){return freshState();}}
 function save(){try{localStorage.setItem(STORAGE_KEY,JSON.stringify(state));}catch(e){showToast('No se puede guardar. Libera almacenamiento y exporta una copia.');}}
@@ -148,21 +187,26 @@ function html(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&
 function normalize(s){return String(s??'').trim().toLocaleLowerCase('de-DE').replace(/[.!,;:]+$/g,'').replace(/\s+/g,' ').replace(/’/g,"'");}
 function itemBank(type){
  if(type==='errors'){
-   const failed=state.history.filter(h=>h.total>h.correct&&state.bank.some(i=>i.id===h.id));
+   const source=[...state.bank,...connectorExercises().filter(x=>x.id.startsWith('cx_')).map(x=>({...x,type:'connector',de:'Completar el conector',es:x.kind||'Conector'}))];
+   const failed=state.history.filter(h=>h.total>h.correct&&source.some(i=>i.id===h.id));
    const ids=[...new Set(failed.reverse().map(h=>h.id))];
-   return ids.map(id=>state.bank.find(i=>i.id===id)).filter(Boolean);
+   return ids.map(id=>source.find(i=>i.id===id)).filter(Boolean);
  }
  if(['reading','writing','listening','speaking'].includes(type))return [];
- const list=state.bank.filter(i=>i.type===type);
+ let list=state.bank.filter(i=>type==='noun'?(i.type==='noun'||i.type==='adjective'):i.type===type);
+ if(type==='noun'&&state.declensionFilter!=='all')list=list.filter(i=>i.type===state.declensionFilter);
  return type==='preposition'?[...list.filter(i=>i.id.startsWith('p_sicher_')),...list.filter(i=>!i.id.startsWith('p_sicher_'))]:list;
 }
-function currentItem(type){const bank=itemBank(type); if(!bank.length)return null;const index=Math.max(0,Math.min((state.index[type]||0),bank.length-1));state.index[type]=index;return bank[index];}
+function currentItem(type){if(type==='verb'||type==='noun'){const d=primeCurrent();if(d)return d.item;}const bank=itemBank(type); if(!bank.length)return null;const index=Math.max(0,Math.min((state.index[type]||0),bank.length-1));state.index[type]=index;return bank[index];}
 function qid(item){return item.type+'::'+item.id;}
 function draftFor(item){return state.drafts[qid(item)]||{};}
 function checkedFor(item){return state.lastChecks[qid(item)]||null;}
-function moduleCount(){return ['verb','noun','connector','preposition','satzbau','bausteine','grammar'].reduce((a,k)=>a+itemBank(k).length,0);}
+function moduleCount(){return ['verb','connector','preposition','satzbau','bausteine','grammar'].reduce((a,k)=>a+itemBank(k).length,0)+state.bank.filter(i=>i.type==='noun'||i.type==='adjective').length;}
 function accuracy(){const total=state.history.reduce((n,r)=>n+(r.total||0),0);const right=state.history.reduce((n,r)=>n+(r.correct||0),0);return total?Math.round(right/total*100):0;}
-function feedbackHTML(key,expected,check){if(!check)return '';const match=check.fields?.[key];if(match)return '<div class="feedback good">✓ Correcto</div>';return `<div class="feedback bad">✕ Revisa esta respuesta.<span class="correct-text">Respuesta: ${html(expected)}</span></div>`;}
+function feedbackHTML(key,expected,check){if(!check)return '';const match=check.fields?.[key];if(match)return '<div class="feedback good">✓ Correcto</div>';
+ const hint=currentModule==='verb'?(key==='inf'?'Escribe el infinitivo completo, con sich cuando corresponda.':key.startsWith('p')&&!key.startsWith('prep')?'Comprueba la persona del Präsens y el pronombre reflexivo si lo necesita.':key==='aux'?'Comprueba si este Perfekt se forma con haben o sein.':key==='part'?'Revisa la forma del Partizip II.':'Cada preposición se aprende junto con el caso que rige.'):
+ currentModule==='noun'?'Comprueba el caso gramatical, género, número y terminación del adjetivo o posesivo.':currentModule==='preposition'?'Comprueba la preposición fija y el caso de su complemento.':'';
+ return `<div class="feedback bad">✕ Revisa esta respuesta.<span class="correct-text">Respuesta: ${html(expected)}</span>${hint?`<span>${html(hint)}</span>`:''}</div>`;}
 function optionsField(key, label, options, answer, item, check){let val=draftFor(item)[key]??'';let cls=check?(check.fields?.[key]?' correct':' error'):'';
  return `<div class="field"><label for="f_${html(key)}">${html(label)}</label><select id="f_${html(key)}" class="select-answer${cls}" data-key="${html(key)}" ${check?'disabled':''}><option value="">Selecciona...</option>${options.map(x=>`<option value="${html(x)}" ${x===val?'selected':''}>${html(x)}</option>`).join('')}</select>${feedbackHTML(key,answer,check)}</div>`;}
 function textField(key,label,answer,item,check,placeholder='Escribe tu respuesta'){let val=draftFor(item)[key]??'';let cls=check?(check.fields?.[key]?' correct':' error'):'';
@@ -178,11 +222,45 @@ function nounForm(item,caseKey,group){const g=item.gender;const sg=item.singular
  bare:{m:{Nom:'er',Akk:'en',Dat:'em',Gen:'en'},f:{Nom:'e',Akk:'e',Dat:'er',Gen:'er'},n:{Nom:'es',Akk:'es',Dat:'em',Gen:'en'}},
  plDef:{Nom:'en',Akk:'en',Dat:'en',Gen:'en'},plBare:{Nom:'e',Akk:'e',Dat:'en',Gen:'er'}
  };
+ if(group.startsWith('pos_')){
+   const stemName=group.slice(4).replace(/_plural$/,''),stem=POSSESSIVE_STEMS[stemName]||'mein';
+   const formEnding={m:{Nom:'',Akk:'en',Dat:'em',Gen:'es'},f:{Nom:'e',Akk:'e',Dat:'er',Gen:'er'},n:{Nom:'',Akk:'',Dat:'em',Gen:'es'},pl:{Nom:'e',Akk:'e',Dat:'en',Gen:'er'}};
+   const singularGender=g, pluralMode=Boolean(group.endsWith('_plural'));
+   const end=formEnding[pluralMode?'pl':singularGender][caseKey];
+   const poss=(stemName==='euer'&&!end?'euer':stem+end);
+   const adjEnd=pluralMode?'en':(g==='f'&&(caseKey==='Nom'||caseKey==='Akk'))?'e':end?'en':(g==='m'?'er':g==='n'?'es':'e');
+   const word=pluralMode?(caseKey==='Dat'?item.dativePlural:item.plural):(caseKey==='Gen'?item.genitive:item.singular);
+   return `${poss} ${item.adjective+adjEnd} ${word}`;
+  }
  let article='',suffix='',noun='';
  if(group==='plDef'){article={Nom:'die',Akk:'die',Dat:'den',Gen:'der'}[caseKey];suffix=endings.plDef[caseKey];noun=pl;}
  else if(group==='plBare'){suffix=endings.plBare[caseKey];noun=pl;}
  else {article=art[group]?.[g]?.[caseKey]||'';suffix=endings[group]?.[g]?.[caseKey]||'';noun=base;}
  return `${article?article+' ':''}${item.adjective+suffix} ${noun}`;
+}
+function nounAlternativeForms(item,caseKey,group){
+ if(!['def','indef','bare'].includes(group))return [];
+ const base=nounForm(item,caseKey,group);
+ const source=caseKey==='Gen'?item.genitive:caseKey==='Dat'?item.singular:null;
+ const variants=caseKey==='Gen'?item.genitiveAlternatives:caseKey==='Dat'?item.dativeSingularAlternatives:[];
+ return !source||!Array.isArray(variants)?[]:variants.filter(isStr).map(x=>base.slice(0,-source.length)+x);
+}
+function adjectiveFields(item){
+ const forms=item.forms||{}, names={strong:'Fuerte · sin artículo',weak:'Débil · artículo definido',mixed:'Mixta · ein/kein'};
+ const dims=[['m','Masculino'],['n','Neutro'],['f','Femenino'],['pl','Plural']];
+ return Object.entries(names).flatMap(([group,title])=>CASES.map(([c,caseTitle])=>dims.map(([g,gender])=>({
+  key:'adj_'+group+'_'+c+'_'+g,label:caseTitle+' · '+gender,group,answer:forms[group]?.[c]?.[g]||''
+ }))).flat());
+}
+function possessiveAdjectiveFields(item){
+ const gend=['m','n','f','pl'], titles={m:'Masculino',n:'Neutro',f:'Femenino',pl:'Plural'},p=state.possessiveChoice,stem=POSSESSIVE_STEMS[p]||'mein';
+ const possEnd={m:{Nom:'',Akk:'en',Dat:'em',Gen:'es'},n:{Nom:'',Akk:'',Dat:'em',Gen:'es'},f:{Nom:'e',Akk:'e',Dat:'er',Gen:'er'},pl:{Nom:'e',Akk:'e',Dat:'en',Gen:'er'}};
+ const strong=item.forms?.strong||{},weak=item.forms?.weak||{};
+ return CASES.flatMap(([c,cname])=>gend.map(g=>{
+  const end=possEnd[g][c],poss=p==='euer'&&!end?'euer':stem+end;
+  const adjective=(end?(weak[c]?.[g]||'').split(' ').at(-1):(strong[c]?.[g]||''));
+  return {key:'poss_adj_'+c+'_'+g,label:cname+' · '+titles[g],group:'possessive',answer:`${poss} ${adjective}`};
+ }));
 }
 function verbPrepFields(item){
  const alternatives=Array.isArray(item.prepositions)&&item.prepositions.length?item.prepositions:[{preposition:item.preposition,case:item.case,usage:''}];
@@ -201,14 +279,18 @@ function verbPrepFields(item){
 function questionFields(item){if(item.type==='verb')return [
  {key:'inf',label:'Infinitivo en alemán',answer:item.infinitive},
  ...PRONOUNS.map((p,i)=>({key:'p'+i,label:p,answer:item.present[i]})),
- {key:'reflex',label:'¿Es reflexivo?',answer:item.reflexive,options:['Sí','No']},
  {key:'aux',label:'Auxiliar Perfekt',answer:item.auxiliary,options:['haben','sein']},
  {key:'part',label:'Partizip II',answer:item.participle},
  ...verbPrepFields(item)
  ];
- if(item.type==='noun')return [
- ...['def','indef','bare','plDef','plBare'].flatMap(group=>CASES.map(([c,label])=>({key:group+c,label:label,answer:nounForm(item,c,group),group})))
- ];
+ if(item.type==='adjective'){
+  if(state.declensionMode==='possessive')return possessiveAdjectiveFields(item);
+  return adjectiveFields(item);
+ }
+ if(item.type==='noun'){
+  if(state.declensionMode==='possessive')return ['pos_'+state.possessiveChoice,'pos_'+state.possessiveChoice+'_plural'].flatMap(group=>CASES.map(([c,label])=>({key:group+c,label:label,answer:nounForm(item,c,group),group})));
+  return ['def','indef','bare','plDef','plBare'].flatMap(group=>CASES.map(([c,label])=>({key:group+c,label:label,answer:nounForm(item,c,group),alternatives:nounAlternativeForms(item,c,group),group})));
+ }
  if(item.type==='connector')return [{key:'connector',label:'Conector que falta',answer:item.answer,alternatives:item.alternatives||[]}];
  if(['satzbau','bausteine','grammar'].includes(item.type)){return [{key:'answer',label:item.type==='satzbau'?'Oración completa en alemán':'Palabra que falta',answer:item.answer,alternatives:item.alternatives||[]}];}
  if(item.type==='preposition'){
@@ -229,16 +311,89 @@ function questionFields(item){if(item.type==='verb')return [
  }
  return [];
 }
+
+/* v0.8 — bloques de 29, posiciones primas y progreso separado por tipo. */
+function primeKind(module){
+ if(module==='verb')return 'verb';
+ if(module==='noun')return state.declensionFilter==='all'?(state.activeDeclensionPrime||'noun'):state.declensionFilter;
+ return null;
+}
+function primeCandidates(kind){return state.bank.filter(x=>x.type===kind);}
+function getPrimePool(kind){
+ state.primePools??={};let p=state.primePools[kind];
+ if(!p||!Array.isArray(p.order))p=state.primePools[kind]={order:[],block:0,seen:{},session:[],results:[],cursor:0,finished:false,last:[],round:0,completed:0};
+ const ids=new Set(primeCandidates(kind).map(x=>x.id));p.order=p.order.filter(id=>ids.has(id));
+ for(const id of ids)if(!p.order.includes(id))p.order.push(id);
+ const blockCount=Math.max(1,Math.ceil(p.order.length/29));p.block=Math.max(0,Math.min(p.block||0,blockCount-1));
+ p.session=p.session.filter(id=>ids.has(id));p.cursor=Math.min(p.cursor||0,Math.max(0,p.session.length-1));
+ return p;
+}
+function primeNewGroup(kind,repeat=false){
+ const p=getPrimePool(kind),ids=p.order,blockCount=Math.ceil(ids.length/29);
+ if(!ids.length)return p;
+ let chosen=[];
+ if(repeat&&p.last?.length)chosen=p.last.filter(id=>ids.includes(id));
+ else{
+  const begin=p.block*29,block=ids.slice(begin,begin+29);
+  if(block.length>=29)chosen=PRIME_POSITIONS.map(i=>block[i-1]);
+  else{
+   // Bloques incompletos: sin duplicaciones; recorrido circular para abarcar todo el bloque.
+   const unseen=block.filter(id=>!(p.seen[p.block]||[]).includes(id));
+   const indices=PRIME_POSITIONS.filter(i=>i<=block.length).map(i=>i-1);
+   // Priorizar los no estudiados; después, completar con posiciones primas.
+   chosen=unseen.slice(0,10);
+   for(const i of indices){const id=block[i];if(chosen.length>=Math.min(10,block.length))break;if(!chosen.includes(id))chosen.push(id);}
+   for(const id of block){if(chosen.length>=Math.min(10,block.length))break;if(!chosen.includes(id))chosen.push(id);}
+  }
+ }
+ for(const id of chosen){const item=state.bank.find(x=>x.id===id);if(item){delete state.lastChecks[qid(item)];delete state.drafts[qid(item)];}}
+ p.session=chosen;p.cursor=0;p.finished=false;p.results=[];p.last=chosen.slice();save();return p;
+}
+function primeCurrent(){const k=primeKind(currentModule);if(!k)return null;
+ const p=getPrimePool(k);if(!p.session.length&&!p.finished)primeNewGroup(k);return {kind:k,p,item:state.bank.find(x=>x.id===p.session[p.cursor])||null};}
+function primeFinish(){const data=primeCurrent();if(!data)return;
+ const {kind,p}=data;const ids=p.order;const blockIdx=p.block,from=blockIdx*29,block=ids.slice(from,from+29);
+ const selected=p.session.filter(id=>block.includes(id));const ordered=[...selected,...block.filter(id=>!selected.includes(id))];
+ ids.splice(from,block.length,...ordered);
+ p.seen[blockIdx]=[...new Set([...(p.seen[blockIdx]||[]),...selected])];p.finished=true;p.completed=(p.completed||0)+1;
+ // Cambiar de bloque solo cuando se hayan trabajado TODAS las palabras del bloque.
+ if(p.seen[blockIdx].length>=block.length){p.seen[blockIdx]=[];p.block=(p.block+1)%Math.max(1,Math.ceil(ids.length/29));}
+ save();
+}
+function primeScore(p){const done=p.results.filter(Boolean),total=done.reduce((a,x)=>a+x.total,0),right=done.reduce((a,x)=>a+x.correct,0);return {done:done.length,total,right,pct:total?Math.round(right*100/total):0};}
+function renderPrimeSummary(){const d=primeCurrent();if(!d)return;const {kind,p}=d,score=primeScore(p);
+ main.innerHTML=`<div class="card prime-finish"><button class="btn ghost small" data-action="open-modules">‹ Volver</button><span class="pill">Sesión terminada · ${html(kind==='verb'?'Verbos':kind==='noun'?'Sustantivos':'Adjetivos')}</span><h1>Tu resultado</h1><div class="big-score">${score.pct}%</div><p>${score.right} de ${score.total} casillas correctas en ${score.done} ejercicios.</p><div class="toolbar"><button class="btn secondary" data-action="prime-repeat">Repetir estos ejercicios</button><button class="btn" data-action="prime-next">Otro grupo de palabras →</button></div><p class="muted-sm">Selección: posiciones primas en bloques de 29. Las palabras importadas se incorporan a su categoría sin perder resultados.</p></div>`;
+}
+function clearQuestion(onlyErrors){const item=currentItem(currentModule);if(!item)return;const id=qid(item),draft=state.drafts[id]||{},check=state.lastChecks[id];
+ if(onlyErrors){if(!check){showToast('Primero pulsa Comprobar respuestas.');return;}for(const f of questionFields(item)){if(!check.fields?.[f.key])delete draft[f.key];}}
+ else state.drafts[id]={};
+ if(check){const i=state.history.findLastIndex(h=>h.id===item.id&&h.at===check.at);if(i>=0)state.history.splice(i,1);}
+ delete state.lastChecks[id];
+ const d=primeCurrent();if(d&&d.p.session[d.p.cursor]===item.id)d.p.results[d.p.cursor]=null;
+ save();renderQuestion();
+}
+function launchPrimeOther(repeat){let kind=primeKind(currentModule);if(!kind)return;
+ if(!repeat&&currentModule==='noun'&&state.declensionFilter==='all'){
+  kind=kind==='noun'?'adjective':'noun';state.activeDeclensionPrime=kind;
+ }
+ primeNewGroup(kind,repeat);renderQuestion();}
+
+function skipPrimeGroup(){const kind=primeKind(currentModule);if(!kind)return;
+ if(!window.confirm('¿Cambiar de grupo? Los ejercicios aún no corregidos se omitirán.'))return;
+ primeFinish();if(currentModule==='noun'&&state.declensionFilter==='all'){const next=kind==='noun'?'adjective':'noun';state.activeDeclensionPrime=next;primeNewGroup(next,false);}else primeNewGroup(kind,false);renderQuestion();window.scrollTo({top:0,behavior:'instant'});
+}
+function renderAnswerToolbar(check){return `<div class="toolbar">${check?'<button class="btn secondary" data-action="retry">Volver a intentar</button>':'<button class="btn" data-action="check">Comprobar respuestas</button>'}<button class="btn secondary" data-action="clear-all">Borrar todo</button><button class="btn secondary" data-action="clear-errors">Borrar solo errores</button><button class="btn ${check?'':'secondary'}" data-action="next">Siguiente ejercicio →</button><button class="btn ghost" data-action="prime-skip">Elegir otro grupo ↻</button></div>`;}
+
 function setView(next,module){view=next;currentModule=module||null;render();window.scrollTo({top:0,behavior:'instant'});}
 function renderNav(){document.querySelectorAll('[data-nav]').forEach(b=>{const on=b.dataset.nav===view;b.classList.toggle('active',on);b.setAttribute('aria-current',on?'page':'false');});}
 function render(){renderNav(); if(view==='home')return renderHome();if(view==='practice')return currentModule?renderQuestion():renderModules();if(view==='words')return renderWords();if(view==='progress')return renderProgress();}
 function renderHome(){const s=accuracy(),tries=state.history.length;
  main.innerHTML=`<section class="hero"><span class="eyebrow">DEUTSCH TRAINER · B1–B2+</span><h1>Un poco de alemán.<br>Todos los días.</h1><p>Practica con palabras de tus consultas, aprende de tus errores y continúa sin internet después de instalar la aplicación.</p><button class="btn primary-light" data-action="open-modules">Empezar a practicar <span>↗</span></button></section>
- <div class="section-heading"><div><h2>Tu espacio de estudio</h2><p>Elige qué quieres reforzar hoy</p></div><span class="pill warm">Versión 0.6</span></div>${moduleGroups()}
+ <div class="section-heading"><div><h2>Tu espacio de estudio</h2><p>Elige qué quieres reforzar hoy</p></div><span class="pill warm">Versión 0.8</span></div>${moduleGroups()}
  <div class="section-heading"><div><h2>Tu progreso</h2><p>Los datos se guardan en este dispositivo</p></div></div>
  <div class="stat-grid"><div class="stat"><strong>${moduleCount()}</strong><small>Ejercicios disponibles</small></div><div class="stat"><strong>${tries}</strong><small>Fichas corregidas</small></div><div class="stat"><strong>${s}%</strong><small>Respuestas correctas</small></div></div>
- <div class="card" style="margin-top:16px"><strong>Tu biblioteca crece contigo</strong><p class="muted-sm">Puedes añadir palabras pendientes y cargar archivos JSON de vocabulario preparado en ChatGPT. No se recopilan datos en un servidor.</p><button class="btn secondary small" data-action="words">Abrir mi vocabulario</button></div>
- <p class="app-version">Deutsch Trainer B2+ · v0.6 · Funciona offline tras su primera instalación online</p>`;
+ <div class="card" style="margin-top:16px"><strong>Tu biblioteca crece contigo</strong><p class="muted-sm">Puedes añadir palabras, convertir PDF de Verbformen en fichas de práctica y ampliar tu vocabulario sin publicar una nueva versión. El PDF no se conserva.</p><button class="btn secondary small" data-action="words">Abrir mi vocabulario</button></div>
+ <p class="app-version">Deutsch Trainer B2+ · v0.8 · Funciona offline tras su primera instalación online</p>`;
 }
 function moduleGroups(){const groups=[
  ['Gramática',['verb','noun','connector','preposition','satzbau','grammar']],
@@ -251,13 +406,16 @@ function moduleCards(keys=null){return Object.entries(MODULES).filter(([k])=>!ke
  return `<button type="button" class="module" data-module="${k}"><div class="module-icon">${m.icon}</div><div><h3>${m.label}</h3><p>${m.description}</p></div><span class="pill">${amount}</span></button>`;
  }).join('');}
 function renderModules(){main.innerHTML=`<h1 class="page-title">Elige tu entrenador</h1><p class="page-subtitle">No verás las soluciones hasta pulsar «Comprobar respuestas». Puedes cambiar de pantalla sin perder lo que escribes.</p>${moduleGroups()}`;}
-function renderQuestion(){if(currentModule==='reading')return renderReading();if(currentModule==='writing')return renderWriting();if(currentModule==='listening')return renderListening();if(currentModule==='speaking')return renderSpeaking();const item=currentItem(currentModule);if(!item){main.innerHTML=`<h1 class="page-title">${MODULES[currentModule].label}</h1><div class="empty">${currentModule==='errors'?'Todavía no hay respuestas incorrectas registradas. ¡Practica y comprueba tus ejercicios!':'Todavía no hay ejercicios en este módulo. Importa fichas desde «Mi vocabulario».'}</div><button class="btn secondary" data-action="open-modules">Volver</button>`;return;}
- const list=itemBank(currentModule),index=state.index[currentModule]||0,check=checkedFor(item),fields=questionFields(item);
+function renderQuestion(){if(currentModule==='connector')return renderConnectorBatch();if(['verb','noun'].includes(currentModule)&&primeCurrent()?.p.finished)return renderPrimeSummary();if(currentModule==='reading')return renderReading();if(currentModule==='writing')return renderWriting();if(currentModule==='listening')return renderListening();if(currentModule==='speaking')return renderSpeaking();const item=currentItem(currentModule);if(!item){main.innerHTML=`<h1 class="page-title">${MODULES[currentModule].label}</h1><div class="empty">${currentModule==='errors'?'Todavía no hay respuestas incorrectas registradas. ¡Practica y comprueba tus ejercicios!':'Todavía no hay ejercicios en este módulo. Importa fichas desde «Mi vocabulario».'}</div><button class="btn secondary" data-action="open-modules">Volver</button>`;return;}
+ const prime=(['verb','noun'].includes(currentModule)?primeCurrent():null);const list=prime?prime.p.session.map(id=>state.bank.find(x=>x.id===id)).filter(Boolean):itemBank(currentModule),index=prime?prime.p.cursor:(state.index[currentModule]||0),check=checkedFor(item),fields=questionFields(item);
  let content='';
  if(item.type==='verb'){
    content=`<div class="exercise-grid">${fields.slice(0,1).map(f=>renderField(f,item,check)).join('')}</div><h3 class="minor-title">Presente · todas las personas</h3><div class="exercise-grid">${fields.slice(1,7).map(f=>renderField(f,item,check)).join('')}</div><h3 class="minor-title">Propiedades y Perfekt</h3><div class="exercise-grid">${fields.slice(7).map(f=>renderField(f,item,check)).join('')}</div>`;
+ }else if(item.type==='adjective'){
+  const groups=state.declensionMode==='possessive'?[['possessive','Posesivos con adjetivo']]:[['strong','Declinación fuerte · sin artículo'],['weak','Declinación débil · artículo definido'],['mixed','Declinación mixta · ein/kein']];
+  content=`<p class="notice">Completa las formas de los cuatro casos en masculino, neutro, femenino y plural. Positivo: ${html(item.positive)} · Comparativo: ${html(item.comparative)} · Superlativo: ${html(item.superlative)}.</p>`+groups.map(([g,title])=>`<section class="case-group"><h3>${title}</h3><div class="exercise-grid">${fields.filter(f=>f.group===g).map(f=>renderField(f,item,check)).join('')}</div></section>`).join('');
  }else if(item.type==='noun'){
-  const groups=[['def','Singular · artículo definido (der/die/das)'],['indef','Singular · artículo indefinido (ein/eine)'],['bare','Singular · sin artículo'],['plDef','Plural · artículo definido'],['plBare','Plural · sin artículo']];
+  const groups=state.declensionMode==='possessive'?[['pos_'+state.possessiveChoice,'Posesivo · singular'],['pos_'+state.possessiveChoice+'_plural','Posesivo · plural']]:[['def','Singular · artículo definido (der/die/das)'],['indef','Singular · artículo indefinido (ein/eine)'],['bare','Singular · sin artículo'],['plDef','Plural · artículo definido'],['plBare','Plural · sin artículo']];
   content=groups.map(([g,l])=>`<section class="case-group"><h3>${l}</h3><div class="exercise-grid">${fields.filter(f=>f.group===g).map(f=>renderField(f,item,check)).join('')}</div></section>`).join('');
  }else if(['satzbau','bausteine','grammar'].includes(item.type)){
   content=`<div class="card" style="background:#f7f9fc"><p class="muted-sm">${item.type==='satzbau'?'Ordena estas palabras. Incluye mayúsculas y puntuación.':item.type==='grammar'?'Completa la estructura gramatical.':'Completa el hueco del texto.'}</p><p style="font-size:18px;line-height:1.75">${html(item.words||item.sentence||'').replace('___','<strong style="color:#a76b21">________</strong>')}</p></div><div class="exercise-grid">${fields.map(f=>renderField(f,item,check)).join('')}</div>`;
@@ -269,18 +427,19 @@ function renderQuestion(){if(currentModule==='reading')return renderReading();if
    ? `<div class="card" style="background:#f7f9fc"><p class="muted-sm">Completa las ${item.prepositions.length} construcciones que debes aprender. Cada preposición debe ir con su caso. El orden no afecta a la corrección si ambos forman una pareja correcta.</p></div><div class="exercise-grid">${fields.map(f=>renderField(f,item,check)).join('')}</div>`
    : `<div class="card" style="background:#f7f9fc"><p style="line-height:1.9;font-size:18px;margin:0">${html(item.sentence).replace('___','<strong style="color:#a76b21">________</strong>')}</p></div><div class="exercise-grid">${fields.map(f=>renderField(f,item,check)).join('')}</div>`;
  }
- main.innerHTML=`<div class="practice-head"><button class="btn ghost small" data-action="open-modules">‹ Todos los entrenadores</button><div class="progress-track" aria-label="Posición en la lista"><div class="progress-fill" style="width:${Math.round((index+1)/list.length*100)}%"></div></div><span class="muted-sm">${index+1} de ${list.length}</span></div>
- <div class="card"><div class="row between"><span class="pill">${MODULES[currentModule].label}</span><span class="muted-sm">${html(item.source||'Mi biblioteca')}</span></div>
- <h1 class="problem-title">${item.type==='connector'?'Conector':item.type==='verb'?html(item.de):item.type==='noun'?html(item.de+' + '+item.adjective):item.type==='preposition'?html(item.preposition&&item.de.endsWith(' '+item.preposition)?item.de.slice(0,-item.preposition.length-1):item.de):html(item.de)}</h1>
- <div class="meaning-toggle"><button type="button" class="btn secondary small" data-action="toggle-translation" aria-expanded="${Boolean(state.translationReveal[qid(item)])}">${state.translationReveal[qid(item)]?'Ocultar traducción':'👁 Ver significado en español'}</button>${state.translationReveal[qid(item)]?`<span class="meaning">${html(item.es)}</span>`:''}</div>
- <p class="problem-desc">${item.type==='noun'?'Declina con el adjetivo, en singular y plural.':item.type==='verb'?'Completa la conjugación, el Perfekt y las preposiciones.':item.type==='connector'?'Escribe el conector que corresponde al contexto.':item.type==='preposition'?'Completa las construcciones y sus casos.':['satzbau','bausteine','grammar'].includes(item.type)?'Responde en alemán.':'Completa la ficha.'}</p>
+ const declensionBar=currentModule==='noun'?`<div class="declension-tabs" role="group" aria-label="Tipo de declinación">${[['all','Todos'],['noun','Sustantivos'],['adjective','Adjetivos']].map(([value,label])=>`<button type="button" class="btn ${state.declensionFilter===value?'':'secondary'} small" data-declension-filter="${value}">${label}</button>`).join('')}</div><div class="declension-tabs"><button type="button" class="btn ${state.declensionMode==='classic'?'':'secondary'} small" data-declension-mode="classic">Artículos</button><button type="button" class="btn ${state.declensionMode==='possessive'?'':'secondary'} small" data-declension-mode="possessive">Posesivos</button>${state.declensionMode==='possessive'?`<select id="possessiveSelect" class="select-answer select-compact" aria-label="Elige posesivo">${Object.keys(POSSESSIVE_STEMS).map(x=>`<option value="${html(x)}" ${state.possessiveChoice===x?'selected':''}>${html(x)}</option>`).join('')}</select>`:''}</div>`:'';
+ main.innerHTML=`<div class="practice-head"><button class="btn ghost small" data-action="open-modules">‹ Todos los entrenadores</button><div class="progress-track" aria-label="Posición en la lista"><div class="progress-fill" style="width:${Math.round((index+1)/list.length*100)}%"></div></div><span class="muted-sm">${index+1} de ${list.length} · bloque de 29</span></div>
+ ${declensionBar}<div class="card"><div class="row between"><span class="pill">${MODULES[currentModule].label}</span><span class="muted-sm">${html(item.source||'Mi biblioteca')}</span></div>
+ <h1 class="problem-title">${item.type==='connector'?'Conector':item.type==='verb'?html(item.es):item.type==='noun'?html(item.de+' + '+item.adjective):item.type==='adjective'?html(item.de):item.type==='preposition'?html(item.preposition&&item.de.endsWith(' '+item.preposition)?item.de.slice(0,-item.preposition.length-1):item.de):html(item.de)}</h1>
+ <div class="meaning-toggle"><button type="button" class="btn secondary small" data-action="toggle-translation" aria-expanded="${Boolean(state.translationReveal[qid(item)])}">${state.translationReveal[qid(item)]?(item.type==='verb'?'Ocultar alemán':'Ocultar traducción'):(item.type==='verb'?'👁 Ver verbo en alemán':'👁 Ver significado en español')}</button>${state.translationReveal[qid(item)]?`<span class="meaning">${html(item.type==='verb'?item.de:item.es)}</span>`:''}</div>
+ <p class="problem-desc">${item.type==='noun'?'Declina con el adjetivo, en singular y plural.':item.type==='adjective'?'Completa la declinación fuerte, débil y mixta.':item.type==='verb'?'Completa la conjugación, el Perfekt y las preposiciones.':item.type==='connector'?'Escribe el conector que corresponde al contexto.':item.type==='preposition'?'Completa las construcciones y sus casos.':['satzbau','bausteine','grammar'].includes(item.type)?'Responde en alemán.':'Completa la ficha.'}</p>
  ${content}
  ${check?`<div class="score"><h3>${check.correct} de ${check.total} respuestas correctas (${Math.round(check.correct/check.total*100)}%)</h3><p>${item.kind?html(item.kind):'Los errores están en rojo y sus soluciones aparecen bajo cada campo.'}${item.example?' Ejemplo: '+html(item.example):''}</p></div>`:''}
- <div class="toolbar">${check?'<button class="btn secondary" data-action="retry">Intentar de nuevo</button>':'<button class="btn" data-action="check">Comprobar respuestas</button>'}<button class="btn ${check?'':'secondary'}" data-action="next">Siguiente ejercicio →</button></div></div>
+ ${['verb','noun'].includes(currentModule)?renderAnswerToolbar(check):`<div class="toolbar">${check?'<button class="btn secondary" data-action="retry">Intentar de nuevo</button>':'<button class="btn" data-action="check">Comprobar respuestas</button>'}<button class="btn ${check?'':'secondary'}" data-action="next">Siguiente ejercicio →</button></div>`}</div>
  <p class="muted-sm" style="text-align:center">Las respuestas se conservan al escribir y cambiar de pantalla.</p>`;
 }
-function renderField(field,item,check){return field.options?optionsField(field.key,field.label,field.options,field.answer,item,check):textField(field.key,field.label,field.answer,item,check,item.type==='noun'?'Artículo + adjetivo + sustantivo':'Tu respuesta');}
-function handleCheck(){const item=currentItem(currentModule);if(!item)return;const fields=questionFields(item),draft=draftFor(item);let correct=0;const map={};fields.forEach(f=>{const vals=[f.answer,...(f.alternatives||[])];const isRight=vals.some(v=>normalize(v)===normalize(draft[f.key]));map[f.key]=isRight;});
+function renderField(field,item,check){return field.options?optionsField(field.key,field.label,field.options,field.answer,item,check):textField(field.key,field.label,field.answer,item,check,item.type==='noun'?'Artículo + adjetivo + sustantivo':item.type==='adjective'?'Forma del adjetivo':'Tu respuesta');}
+function handleCheck(){const item=currentItem(currentModule);if(!item||checkedFor(item))return;const fields=questionFields(item),draft=draftFor(item);let correct=0;const map={};fields.forEach(f=>{const vals=[f.answer,...(f.alternatives||[])];const isRight=vals.some(v=>normalize(v)===normalize(draft[f.key]));map[f.key]=isRight;});
  // Reconoce parejas (preposición + caso) en cualquier orden sin duplicar una misma solución.
  if((item.type==='verb'||item.type==='preposition')&&Array.isArray(item.prepositions)&&item.prepositions.length>1){
   const used=new Set();
@@ -292,17 +451,28 @@ function handleCheck(){const item=currentItem(currentModule);if(!item)return;con
   });
  }
  correct=fields.reduce((total,f)=>total+(map[f.key]?1:0),0);
- const result={at:new Date().toISOString(),type:item.type,id:item.id,total:fields.length,correct};state.history.push(result);state.lastChecks[qid(item)]={fields:map,correct,total:fields.length};save();renderQuestion();}
-function nextQuestion(){const item=currentItem(currentModule);if(item&&checkedFor(item)){delete state.drafts[qid(item)];delete state.lastChecks[qid(item)];}const bank=itemBank(currentModule);if(bank.length)state.index[currentModule]=((state.index[currentModule]||0)+1)%bank.length;save();renderQuestion();window.scrollTo({top:0,behavior:'instant'});}
-function retryQuestion(){const item=currentItem(currentModule);if(item){delete state.lastChecks[qid(item)];save();renderQuestion();}}
+ const result={at:new Date().toISOString(),type:item.type,id:item.id,total:fields.length,correct};state.history.push(result);state.lastChecks[qid(item)]={fields:map,correct,total:fields.length,at:result.at};const d=primeCurrent();if(d&&d.p.session[d.p.cursor]===item.id)d.p.results[d.p.cursor]={correct,total:fields.length};save();renderQuestion();}
+function nextQuestion(){if(['verb','noun'].includes(currentModule)){
+ const d=primeCurrent();if(!d)return;const item=d.item;if(!checkedFor(item)){showToast('Comprueba primero este ejercicio.');return;}
+ if(d.p.cursor+1>=d.p.session.length)primeFinish();else d.p.cursor++;
+ save();renderQuestion();window.scrollTo({top:0,behavior:'instant'});return;
+ }const item=currentItem(currentModule);if(item&&checkedFor(item)){delete state.drafts[qid(item)];delete state.lastChecks[qid(item)];}const bank=itemBank(currentModule);if(bank.length)state.index[currentModule]=((state.index[currentModule]||0)+1)%bank.length;save();renderQuestion();window.scrollTo({top:0,behavior:'instant'});}
+function retryQuestion(){const item=currentItem(currentModule);if(item){clearQuestion(false);}}
 function renderWords(){const list=state.bank.filter(i=>`${i.de} ${i.es} ${i.source||''}`.toLocaleLowerCase().includes(wordQuery.toLocaleLowerCase()));
  main.innerHTML=`<div class="row between" style="margin-bottom:16px"><div><h1 class="page-title">Mi vocabulario</h1><p class="page-subtitle" style="margin-bottom:0">${state.bank.length} registros · ${moduleCount()} fichas practicables</p></div><button class="btn secondary small" data-action="export">↓ Copia de seguridad</button></div>
  <div class="card"><h2 style="margin:0 0 10px;color:var(--navy);font-size:19px">Añadir una palabra pendiente</h2><p class="muted-sm">Puedes anotarla ahora y preparar más tarde su ficha completa en ChatGPT. Una palabra pendiente aún no genera ejercicios.</p><form id="addWord" class="form-grid"><div class="field"><label for="newde">Palabra en alemán</label><input class="text-input" id="newde" name="de" required placeholder="z. B. der Vertrag"></div><div class="field"><label for="newes">Significado en español</label><input class="text-input" id="newes" name="es" required placeholder="el contrato"></div><button class="btn" type="submit">+ Guardar palabra</button></form></div>
  <div class="card"><h2 style="margin:0 0 10px;color:var(--navy);font-size:19px">Importar vocabulario o restaurar copia</h2><p class="muted-sm">Acepta archivos .json preparados en nuestros chats. Un archivo de copia de seguridad también puede restaurar el progreso en este dispositivo.</p><label class="btn secondary" for="fileImport">↑ Elegir archivo JSON</label><input id="fileImport" type="file" accept=".json,application/json" style="display:none"><details class="collapse"><summary>Formato de importación</summary><p class="muted-sm">Admite un objeto con <code>"items"</code> o una lista de fichas. Las fichas completas deben incluir los campos gramaticales exigidos por su módulo. También puedes importar pendientes.</p></details></div>
- <div class="search-row"><input id="wordSearch" class="text-input" placeholder="Buscar en mi vocabulario…" value="${html(wordQuery)}" aria-label="Buscar palabras"><span class="pill">${list.length} resultados</span></div>
+ <div class="card"><h2 style="margin:0 0 10px;color:var(--navy);font-size:19px">Importar PDF → ejercicios (sin guardar PDF)</h2>
+ <p class="muted-sm">Selecciona archivos de declinación de <strong>Verbformen / Netzverb</strong>. Extraemos sus tablas, revisas la ficha y guardamos solo los datos. Necesitas internet para cargar el lector PDF la primera vez; la práctica funciona sin internet. Los PDF escaneados u otros diseños quizá no sean compatibles.</p>
+ <label for="vocabPDFImport" class="btn secondary">↑ Seleccionar PDF de adjetivo o sustantivo</label><input id="vocabPDFImport" type="file" accept=".pdf,application/pdf" class="visually-hidden">
+ <div id="pdfImportStatus" class="muted-sm" role="status" style="margin-top:12px"></div>
+ ${state.pdfCatalog?.length?`<p class="notice warn">Tienes ${state.pdfCatalog.length} PDF antiguos guardados por v0.7. No los eliminaremos sin tu autorización.</p><button class="btn danger small" data-action="clear-old-pdfs">Eliminar PDF antiguos (liberar espacio)</button>`:''}
+ <div id="pdfReviewPanel"></div>
+ <details class="collapse"><summary>¿Y si un PDF no se reconoce?</summary><p class="muted-sm">Puedes añadir la palabra manualmente o importar su ficha JSON. El sistema no guardará el PDF original ni inventará formas que no haya podido identificar.</p></details></div>
+  <div class="search-row"><input id="wordSearch" class="text-input" placeholder="Buscar en mi vocabulario…" value="${html(wordQuery)}" aria-label="Buscar palabras"><span class="pill">${list.length} resultados</span></div>
  <div class="word-list" id="wordResults">${list.map(wordHTML).join('')||'<div class="empty">Sin resultados.</div>'}</div><p class="app-version">Los archivos importados y el progreso se guardan en este dispositivo; no hay sincronización automática todavía.</p>`;
 }
-function wordHTML(i){const tags={verb:'Verbo',noun:'Sustantivo',connector:'Conector',preposition:'Preposición',satzbau:'Satzbau',bausteine:'Sprachbausteine',grammar:'Gramática',pending:'Pendiente'};
+function wordHTML(i){const tags={verb:'Verbo',noun:'Sustantivo',adjective:'Adjetivo',connector:'Conector',preposition:'Preposición',satzbau:'Satzbau',bausteine:'Sprachbausteine',grammar:'Gramática',pending:'Pendiente'};
  return `<article class="word"><strong>${html(i.de)}</strong><p>${html(i.es)}${Array.isArray(i.prepositions)?' · '+i.prepositions.length+' construcción(es)':''}</p><footer><span>${html(tags[i.type]||'Palabra')}</span>${i.type==='pending'?`<button data-remove="${html(i.id)}" type="button">Eliminar</button>`:'<span>✓ Practicable</span>'}</footer></article>`;}
 function renderProgress(){const byType=Object.entries(MODULES).filter(([k])=>!['reading','writing','listening','speaking','errors'].includes(k)).map(([k,m])=>{const h=state.history.filter(r=>r.type===k);const total=h.reduce((a,r)=>a+r.total,0);const correct=h.reduce((a,r)=>a+r.correct,0);return {k,m,n:h.length,pct:total?Math.round(correct/total*100):null};});
  const recent=state.history.slice(-8).reverse();main.innerHTML=`<h1 class="page-title">Mi progreso</h1><p class="page-subtitle">Tus resultados permanecen en este dispositivo. Exporta una copia periódicamente, especialmente antes de cambiarlo.</p>
@@ -319,9 +489,10 @@ function renderProgress(){const byType=Object.entries(MODULES).filter(([k])=>!['
 function showToast(message){const old=document.getElementById('noticeToast');if(old)old.remove();const node=document.createElement('div');node.id='noticeToast';node.textContent=message;node.setAttribute('role','status');node.style.cssText='position:fixed;z-index:20;bottom:85px;left:50%;transform:translateX(-50%);max-width:95%;padding:13px 19px;border-radius:13px;color:white;background:#17294b;box-shadow:0 5px 20px #0003;font-size:13px';document.body.appendChild(node);setTimeout(()=>node.remove(),4300);}
 function exportData(){const backup={app:'Deutsch Trainer B2+',format:'backup',version:1,exportedAt:new Date().toISOString(),data:state};const file=new Blob([JSON.stringify(backup,null,2)],{type:'application/json'});const url=URL.createObjectURL(file);const link=document.createElement('a');link.href=url;link.download='deutsch-trainer-copia-'+new Date().toISOString().slice(0,10)+'.json';document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);showToast('Copia descargada. Guárdala en Archivos.');}
 function isStr(v){return typeof v==='string'&&v.trim()!==''&&v.length<1000;}
-function validRecord(r){if(!r||typeof r!=='object'||!['verb','noun','connector','preposition','satzbau','bausteine','grammar','pending'].includes(r.type)||!isStr(r.de)||!isStr(r.es))return false;
+function validRecord(r){if(!r||typeof r!=='object'||!['verb','noun','adjective','connector','preposition','satzbau','bausteine','grammar','pending'].includes(r.type)||!isStr(r.de)||!isStr(r.es))return false;
  if(r.type==='verb')return isStr(r.infinitive)&&Array.isArray(r.present)&&r.present.length===6&&r.present.every(isStr)&&['Sí','No'].includes(r.reflexive)&&['haben','sein'].includes(r.auxiliary)&&isStr(r.participle)&&(Array.isArray(r.prepositions)&&r.prepositions.length?r.prepositions.every(p=>isStr(p.preposition)&&isStr(p.case)):isStr(r.preposition)&&isStr(r.case));
  if(['satzbau','bausteine','grammar'].includes(r.type))return isStr(r.answer)&&(r.type==='satzbau'?isStr(r.words):isStr(r.sentence));
+ if(r.type==='adjective')return isStr(r.positive)&&isStr(r.comparative)&&isStr(r.superlative)&&['strong','weak','mixed'].every(g=>CASES.every(([c])=>['m','n','f','pl'].every(n=>isStr(r.forms?.[g]?.[c]?.[n]))));
  if(r.type==='noun')return isStr(r.singular)&&['m','f','n'].includes(r.gender)&&['plural','genitive','dativePlural','adjective'].every(f=>isStr(r[f]));
  if(r.type==='connector')return isStr(r.sentence)&&r.sentence.includes('___')&&isStr(r.answer);
  if(r.type==='preposition'){
@@ -394,12 +565,144 @@ function promptForAI(kind){if(kind==='reading')return `Eres un profesor de alem�
 function prepareAI(kind){const text=promptForAI(kind);const previous=document.getElementById('aiDialog');if(previous)previous.remove();const modal=document.createElement('div');modal.id='aiDialog';modal.className='ai-overlay';modal.innerHTML=`<div class="ai-modal"><h2>${kind==='writing-prompt'?'Generar un nuevo enunciado':'Preparar corrección con IA'}</h2><p>Con conexión: copia esta solicitud, abre ChatGPT y pégala allí. ${kind==='reading'?'Adjunta también el PDF.':''}</p><textarea id="aiPrompt" class="work-textarea" rows="9" readonly>${html(text)}</textarea><div class="toolbar"><button class="btn" data-action="ai-copy">Copiar solicitud</button><a href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer" class="btn secondary">Abrir ChatGPT ↗</a><button class="btn ghost" data-action="ai-close">Cerrar</button></div></div>`;document.body.appendChild(modal);}
 function copyAIPrompt(){const field=document.getElementById('aiPrompt');if(!field)return;const value=field.value;const fallback=()=>{field.focus();field.select();const ok=document.execCommand?.('copy');showToast(ok?'Solicitud copiada.':'Selecciona el texto y elige Copiar.');};if(navigator.clipboard?.writeText){navigator.clipboard.writeText(value).then(()=>showToast('Solicitud copiada. Ábrela en ChatGPT.'),fallback);}else fallback();}
 
+
+/* v0.8 — 10 conectores simultáneos con banco local y variaciones verificadas. */
+function connectorExercises(){
+ const core=state.bank.filter(x=>x.type==='connector'&&isStr(x.sentence)&&isStr(x.answer)).map(x=>({id:x.id,sentence:x.sentence,answer:x.answer,alternatives:x.alternatives||[],kind:x.kind||'Conector'}));
+ const more=CONNECTOR_PATTERNS.flatMap((p,i)=>p.s.map((sentence,j)=>({id:`cx_${i}_${j}`,sentence,answer:p.a,alternatives:p.alt||[],kind:p.hint})));
+ return [...core,...more];
+}
+function startConnectorBatch(){
+ const b=state.connectorBatch??(state.connectorBatch={ids:[],drafts:{},checked:false,result:null,seen:[]});
+ const pool=connectorExercises();const known=new Set(b.seen||[]);
+ let available=pool.filter(x=>!known.has(x.id));
+ // Reinicia el recorrido cuando quedan menos de diez ejercicios no vistos.
+ if(available.length<10){b.seen=[];available=pool;}
+ for(let i=available.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[available[i],available[j]]=[available[j],available[i]];}
+ b.ids=available.slice(0,10).map(x=>x.id);b.seen.push(...b.ids);b.drafts={};b.checked=false;b.result=null;save();return b;
+}
+function newConnectorBatch(){startConnectorBatch();}
+function renderConnectorBatch(){
+ let b=state.connectorBatch??(state.connectorBatch={ids:[],drafts:{},checked:false,result:null,seen:[]});if(!b.ids.length)startConnectorBatch();b=state.connectorBatch;
+ const pool=connectorExercises(),list=b.ids.map(id=>pool.find(x=>x.id===id)).filter(Boolean);
+ main.innerHTML=`<div class="practice-head"><button class="btn ghost small" data-action="open-modules">‹ Todos los entrenadores</button><span class="pill">10 ejercicios por tanda</span></div>
+ <div class="card"><div class="row between"><span class="pill">Konnektoren B2</span><span class="muted-sm">Banco local con variaciones</span></div><h1 class="problem-title">Completa las diez oraciones</h1><p class="muted-sm">Comprueba al final. Las respuestas se conservan mientras escribes.</p>
+ ${list.map((x,i)=>{
+  const value=b.drafts[x.id]||'',isCorrect=b.result?.[x.id];
+  return `<section class="connector-row"><div class="row between"><strong>${i+1}.</strong><span class="muted-sm">${html(x.kind||'')}</span></div><p>${html(x.sentence).replace('___','<strong class="gap-emph">________</strong>')}</p><input class="answer${b.checked?(isCorrect?' correct':' error'):''}" data-connector-key="${html(x.id)}" value="${html(value)}" autocorrect="off" autocapitalize="off" autocomplete="off" spellcheck="false" enterkeyhint="next" placeholder="Escribe el conector" ${b.checked?'readonly':''}>${b.checked?`<div class="feedback ${isCorrect?'good':'bad'}">${isCorrect?'✓ Correcto':'✕ Solución: '+html([x.answer,...x.alternatives].join(' / '))}</div>`:''}</section>`;
+ }).join('')}
+ ${b.checked?`<div class="score"><h3>Resultado: ${b.score?.correct||0} de ${list.length} · ${Math.round((b.score?.correct||0)/Math.max(1,list.length)*100)}%</h3><p>Los errores se muestran debajo de cada oración.</p></div>`:''}
+ <div class="toolbar"><button class="btn" data-action="connector-check" ${b.checked?'disabled':''}>Corregir los 10 ejercicios</button><button class="btn secondary" data-action="connector-next">Generar otros 10 ejercicios</button></div><p class="muted-sm">Sin IA: existen ${pool.length} oraciones revisadas y sus variaciones. Al agotarlas, comenzará otro recorrido.</p></div>`;
+}
+function checkConnectorBatch(){const b=state.connectorBatch;if(!b||b.checked)return;
+ const pool=connectorExercises(),map={};let correct=0;
+ for(const id of b.ids){const ex=pool.find(x=>x.id===id);if(!ex)continue;const guess=b.drafts[id]||'';const right=[ex.answer,...(ex.alternatives||[])].some(a=>normalize(a)===normalize(guess));map[id]=right;if(right)correct++;
+  state.history.push({at:new Date().toISOString(),type:'connector',id,correct:right?1:0,total:1});}
+ b.checked=true;b.result=map;b.score={correct,total:b.ids.length};save();renderConnectorBatch();
+}
+
+/* v0.8 — extracción de PDF por texto: el documento nunca se guarda. */
+const PDFJS_URL='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
+const PDFJS_WORKER='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+function setPDFStatus(message){const el=document.getElementById('pdfImportStatus');if(el)el.textContent=message;}
+async function loadPDFReader(){if(window.pdfjsLib)return window.pdfjsLib;
+ if(!navigator.onLine)throw Error('Conéctate una vez a internet para cargar el lector PDF.');
+ await new Promise((resolve,reject)=>{
+  const existing=document.querySelector('[data-pdfjs-reader]');if(existing){existing.addEventListener('load',resolve,{once:true});existing.addEventListener('error',()=>reject(Error('No se pudo cargar el lector PDF.')),{once:true});return;}
+  const tag=document.createElement('script');tag.src=PDFJS_URL;tag.async=true;tag.dataset.pdfjsReader='1';tag.onload=resolve;tag.onerror=()=>reject(Error('No se pudo cargar PDF.js; comprueba la conexión.'));document.head.appendChild(tag);
+ });
+ if(!window.pdfjsLib)throw Error('PDF.js no está disponible.');
+ window.pdfjsLib.GlobalWorkerOptions.workerSrc=PDFJS_WORKER;return window.pdfjsLib;
+}
+function layoutFromPdfItems(items){
+ const tokens=items.filter(o=>String(o.str||'').trim()).map(o=>({str:String(o.str||'').trim().replace(/\s+/g,' '),x:o.transform?.[4]??0,y:o.transform?.[5]??0})).sort((a,b)=>b.y-a.y||a.x-b.x);
+ const groups=[];
+ for(const t of tokens){let row=groups.find(g=>Math.abs(g.y-t.y)<3.2);if(!row){row={y:t.y,tokens:[]};groups.push(row);}row.tokens.push(t);}
+ groups.sort((a,b)=>b.y-a.y);groups.forEach(r=>r.tokens.sort((a,b)=>a.x-b.x));
+ return {tokens,rows:groups};
+}
+function caseRows(layout){const labels={Nom:'Nom',Gen:'Gen',Dat:'Dat',Acc:'Akk',Akk:'Akk'};
+ return layout.rows.filter(r=>r.tokens.some(t=>t.x<60&&/^(Nom|Gen|Dat|Acc|Akk)\.?$/i.test(t.str))).map(r=>({ ...r,caseKey:labels[(r.tokens.find(t=>t.x<60&&/^(Nom|Gen|Dat|Acc|Akk)\.?$/i.test(t.str)).str.match(/^(Nom|Gen|Dat|Acc|Akk)/i)||[])[0].replace(/^acc$/i,'Acc').replace(/^akk$/i,'Akk').replace(/^nom$/i,'Nom').replace(/^gen$/i,'Gen').replace(/^dat$/i,'Dat')]||'Nom'}));
+}
+function pdfColumnValues(row){const out={m:[],n:[],f:[],pl:[]};for(const t of row.tokens){if(t.x<55)continue;const key=t.x>=410?'pl':t.x>=278?'f':t.x>=150?'n':'m';out[key].push(t.str);}return Object.fromEntries(Object.entries(out).map(([k,v])=>[k,v.join(' ').trim()]));}
+function makeAdjectiveFromPDF(layout,filename){const txt=layout.tokens.map(t=>t.str).join(' '),m=filename.match(/^(.+?)\.pdf$/i);const name=(txt.match(/Declinaci[oó]n y aumento de\s+([\p{L}-]+)/iu)||[])[1]||(m?m[1]:'').trim();
+ const matched=txt.match(new RegExp(name.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\s*·\\s*([\\p{L}-]+)\\s*·\\s*am\\s+([\\p{L}-]+)','iu'));
+ const rows=caseRows(layout);if(rows.length!==12)throw Error('No encontré las 12 filas de declinación del formato Verbformen.');
+ const forms={strong:{},weak:{},mixed:{}},keys=['Nom','Gen','Dat','Akk'];
+ for(let i=0;i<12;i++){const group=['strong','weak','mixed'][Math.floor(i/4)],c=keys[i%4],cells=pdfColumnValues(rows[i]);if(Object.values(cells).some(v=>!v))throw Error('Hay casillas incompletas en la tabla.');forms[group][c]=cells;}
+ const translated={gut:'bueno / buena',schön:'bonito / bonito',neu:'nuevo / nueva',alt:'viejo / vieja'};
+ return {type:'adjective',de:name,es:translated[name.toLowerCase()]||'',positive:name,comparative:matched?.[1]||'',superlative:matched?'am '+matched[2]:'',forms,source:filename+' · Netzverb (CC BY-SA 4.0)',sourceURL:'https://www.verbformen.es/',license:'CC BY-SA 4.0'};
+}
+function makeNounFromPDF(layout,filename){const text=layout.tokens.map(t=>t.str).join(' '),rows=caseRows(layout);if(rows.length!==8)throw Error('No encontré las 8 filas de singular/plural del formato Verbformen.');
+ const n=rows[0].tokens.filter(t=>t.x>=63).map(t=>t.str).join(' ').trim(),pl=rows[4].tokens.filter(t=>t.x>=63).map(t=>t.str).join(' ').trim();
+ const m=n.match(/^(der|die|das)\s+([\p{L}ÄÖÜäöüß-]+)/u),p=pl.match(/^die\s+([\p{L}ÄÖÜäöüß-]+)/u);
+ if(!m||!p)throw Error('No se pudo identificar el artículo, el sustantivo o su plural.');
+ const gender={der:'m',die:'f',das:'n'}[m[1]],singular=m[2],plural=p[1];
+ const gencase=rows[1], genstring=gencase.tokens.filter(t=>t.x>85).map(t=>t.str).join(' ');
+ let genitive=''; const base=singular.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+ const genmatch=genstring.match(new RegExp(base+'(?:es|s|en|n)?','iu'));if(genmatch)genitive=genmatch[0].replace(/\/$/,'');
+ const header=text.match(new RegExp(base+'\\(e\\)s','iu'));let alternatives=[];
+ if(header){genitive=singular+'s';alternatives=[singular+'es'];}
+ if(!genitive){genitive=gender==='f'?singular:'';}
+ if(!genitive)throw Error('No pude extraer el genitivo; revisa el PDF o usa un JSON verificado.');
+ const dativeLine=rows[6].tokens.filter(t=>t.x>=63).map(t=>t.str).join(' ').trim();
+ const dativeMatch=dativeLine.match(/^den\s+([\p{L}ÄÖÜäöüß-]+)/u);
+ if(!dativeMatch)throw Error('No pude comprobar el dativo plural del PDF.');
+ const datPl=dativeMatch[1];
+ const translation={Elektrofahrrad:'la bicicleta eléctrica'};
+ return {type:'noun',de:m[1]+' '+singular,es:translation[singular]||'',singular,gender,plural,genitive,genitiveAlternatives:alternatives,dativePlural:datPl,adjective:'gut',source:filename+' · Netzverb (CC BY-SA 4.0)',sourceURL:'https://www.verbformen.es/',license:'CC BY-SA 4.0'};
+}
+async function preparePDFExtraction(file){if(!file)return;
+ const node=document.getElementById('pdfReviewPanel');if(node)node.innerHTML='';previewPDF=null;
+ try{
+  if(file.size>5_000_000)throw Error('Máximo de 5 MB por PDF.');if(!/\.pdf$/i.test(file.name))throw Error('Selecciona un documento PDF.');
+  setPDFStatus('Extrayendo las tablas de '+file.name+'…');const lib=await loadPDFReader();const task=lib.getDocument({data:new Uint8Array(await file.arrayBuffer())});const pdf=await task.promise;
+  if(pdf.numPages!==1)throw Error('Por ahora se admiten fichas de una página, como las de Verbformen.');
+  const page=await pdf.getPage(1), content=await page.getTextContent(),layout=layoutFromPdfItems(content.items);
+  const all=layout.tokens.map(t=>t.str).join(' ');
+  if(!/verbformen|netzverb|Declinaci[oó]n y/i.test(all))throw Error('Solo se reconoce con seguridad el formato de tablas Verbformen / Netzverb.');
+  const type=/Declinaci[oó]n y aumento/i.test(all)?'adjective':/Declinaci[oó]n y plural/i.test(all)?'noun':null;
+  if(!type)throw Error('No pude identificar si contiene adjetivo o sustantivo.');
+  previewPDF=type==='adjective'?makeAdjectiveFromPDF(layout,file.name):makeNounFromPDF(layout,file.name);
+  // El PDF original se descarta al salir de esta función: solo conservamos la ficha temporal.
+  setPDFStatus('Tabla extraída. Revisa las formas y escribe el significado antes de guardar.');renderPDFReview();
+ }catch(err){setPDFStatus('No se incorporó el archivo: '+err.message);}
+}
+function renderPDFReview(){const el=document.getElementById('pdfReviewPanel');if(!el||!previewPDF)return;
+ const item=previewPDF,other=state.bank.find(x=>x.type===item.type&&normalize(x.de)===normalize(item.de));
+ el.innerHTML=`<div class="review-panel"><h3>${other?'Actualizar ficha existente':'Confirmar nueva ficha'}</h3><p class="muted-sm">${html(item.type==='adjective'?'Adjetivo · 48 formas':'Sustantivo · singular y plural')} · ${html(item.de)}</p>
+ <div class="field"><label for="pdfSpanish">Significado en español (obligatorio)</label><input id="pdfSpanish" class="text-input" value="${html(item.es||other?.es||'')}" placeholder="Escribe la traducción"></div>
+ <details class="collapse"><summary>Revisar / editar todos los datos extraídos</summary><p class="muted-sm">Si alguna forma es incorrecta, puedes corregirla aquí antes de incorporarla.</p><textarea id="pdfReviewJSON" class="work-textarea code-textarea" spellcheck="false">${html(JSON.stringify(item,null,2))}</textarea></details>
+ <div class="toolbar"><button class="btn" data-action="pdf-review-save">${other?'Actualizar ficha':'Guardar en entrenadores'}</button><button class="btn ghost" data-action="pdf-review-cancel">Cancelar</button></div>
+ <p class="muted-sm">No se guarda el PDF. La información permanecerá únicamente en tu vocabulario local.</p></div>`;
+}
+function commitPDFReview(){if(!previewPDF)return;
+ try{
+  let entry=previewPDF;
+  const edit=document.getElementById('pdfReviewJSON');if(edit)entry=JSON.parse(edit.value);
+  entry.es=(document.getElementById('pdfSpanish')?.value||'').trim();
+  if(!entry.es)throw Error('Escribe primero el significado en español.');
+  if(!validRecord(entry))throw Error('Hay formas incompletas. Revisa los datos extraídos.');
+  const existing=state.bank.find(x=>x.type===entry.type&&normalize(x.de)===normalize(entry.de));
+  if(existing){if(!window.confirm('Esta palabra ya existe. ¿Actualizar sus datos gramaticales, conservando el progreso?'))return;
+   const id=existing.id;Object.assign(existing,entry,{id});
+  }else state.bank.push({...entry,id:'pdf_'+entry.type+'_'+Date.now()});
+  previewPDF=null;save();renderWords();showToast('Ficha incorporada a los ejercicios. El PDF se ha descartado.');
+ }catch(e){setPDFStatus('No se guardó: '+e.message);}
+}
+async function clearLegacyPDFs(){const old=state.pdfCatalog||[];if(!old.length)return;
+ if(!window.confirm(`¿Eliminar ${old.length} PDF guardados por versiones anteriores? Las fichas gramaticales no se borrarán.`))return;
+ for(const item of old){try{await mediaRemove(item.id);}catch(e){}}
+ state.pdfCatalog=[];save();renderWords();showToast('PDF antiguos eliminados.');
+}
+
 /* Delegación de eventos: escribir nunca vuelve a dibujar campos anteriores. */
 document.addEventListener('input',ev=>{
  if(ev.target.id==='readingNotes'){state.reading.notes=ev.target.value;save();}
  if(ev.target.id==='writingDraft'){state.writing.drafts[writingKey()]=ev.target.value;save();updateWordCount(ev.target.value);}
  if(ev.target.id==='writingCustom'){state.writing.customPrompt=ev.target.value;save();}
  if(ev.target.id==='speakingNotes'){state.speaking.notes[state.speaking.index]=ev.target.value;save();}
+ if(ev.target.dataset.connectorKey){state.connectorBatch.drafts[ev.target.dataset.connectorKey]=ev.target.value;save();return;}
  if(ev.target.id==='listenAnswer'){state.listening.answers[state.listening.index]=ev.target.value;save();}
  if(ev.target.dataset.key&&currentModule){const item=currentItem(currentModule);if(item){const key=qid(item);state.drafts[key]??={};state.drafts[key][ev.target.dataset.key]=ev.target.value;save();}}
  if(ev.target.id==='wordSearch'){wordQuery=ev.target.value;const list=state.bank.filter(i=>`${i.de} ${i.es} ${i.source||''}`.toLocaleLowerCase().includes(wordQuery.toLocaleLowerCase()));document.getElementById('wordResults').innerHTML=list.map(wordHTML).join('')||'<div class="empty">Sin resultados.</div>';}
@@ -407,9 +710,11 @@ document.addEventListener('input',ev=>{
 document.addEventListener('change',ev=>{
  if(ev.target.id==='readingPDF')saveReadingPDF(ev.target.files?.[0]);
  if(ev.target.id==='localAudio')saveLocalAudio(ev.target.files?.[0]);
+ if(ev.target.id==='possessiveSelect'){state.possessiveChoice=ev.target.value;save();renderQuestion();return;}
  if(ev.target.id==='writingMode'){state.writing.mode=ev.target.value;save();renderWriting();}
  if(ev.target.id==='writingTopic'){state.writing.topic=Number(ev.target.value)||0;save();renderWriting();}
-if(ev.target.dataset.key&&currentModule){const item=currentItem(currentModule);if(item){const key=qid(item);state.drafts[key]??={};state.drafts[key][ev.target.dataset.key]=ev.target.value;save();}}if(ev.target.id==='fileImport')importFile(ev.target.files?.[0]);});
+if(ev.target.dataset.key&&currentModule){const item=currentItem(currentModule);if(item){const key=qid(item);state.drafts[key]??={};state.drafts[key][ev.target.dataset.key]=ev.target.value;save();}}if(ev.target.id==='fileImport')importFile(ev.target.files?.[0]);
+ if(ev.target.id==='vocabPDFImport'){preparePDFExtraction(ev.target.files?.[0]);ev.target.value='';}});
 document.addEventListener('submit',ev=>{if(ev.target.id==='addWord'){ev.preventDefault();const fd=new FormData(ev.target);const de=String(fd.get('de')||'').trim();const es=String(fd.get('es')||'').trim();if(!de||!es)return;addRecords([{type:'pending',de,es,source:'Anotada por mí'}]);}});
 /* Tab y Mayús+Tab usan el orden NATIVO del navegador, sin interceptar pulsaciones.
    Intro sigue avanzando desde campos de texto sin volver a dibujar la ficha. */
@@ -428,7 +733,8 @@ document.addEventListener('keydown',ev=>{
   if(focusAdjacentField(ev.target,1))ev.preventDefault();
  }
 });
-document.addEventListener('click',ev=>{const nav=ev.target.closest('[data-nav]');if(nav){setView(nav.dataset.nav);return;}if(ev.target.closest('#brand')){setView('home');return;}const mod=ev.target.closest('[data-module]');if(mod){setView('practice',mod.dataset.module);return;}const rm=ev.target.closest('[data-remove]');if(rm){const id=rm.dataset.remove;const item=state.bank.find(i=>i.id===id);if(item?.type==='pending'&&confirm(`¿Eliminar ${item.de} de tus palabras pendientes?`)){state.bank=state.bank.filter(i=>i.id!==id);save();renderWords();}return;}const a=ev.target.closest('[data-action]');if(!a)return;switch(a.dataset.action){case 'open-modules':setView('practice');break;case 'words':setView('words');break;case 'check':handleCheck();break;case 'next':nextQuestion();break;case 'retry':retryQuestion();break;case 'ai-copy':copyAIPrompt();break;case 'ai-close':document.getElementById('aiDialog')?.remove();break;case 'export':exportData();break;case 'toggle-translation':{const item=currentItem(currentModule);if(item){const k=qid(item);state.translationReveal[k]=!state.translationReveal[k];save();renderQuestion();}break;}case 'pdf-open':openReadingPDF();break;case 'pdf-clear':clearReadingPDF();break;case 'reading-ai':prepareAI('reading');break;case 'writing-ai':prepareAI('writing');break;case 'writing-new-ai':prepareAI('writing-prompt');break;case 'listen-play':playGerman();break;case 'listen-transcript':toggleTranscript();break;case 'listen-check':checkListening();break;case 'listen-next':state.listening.index=(state.listening.index+1)%HEARING.length;save();renderListening();break;case 'audio-open':openLocalAudio();break;case 'audio-clear':clearLocalAudio();break;case 'speak-start':startSpeechRecording();break;case 'speak-stop':stopSpeechRecording();break;case 'speak-next':state.speaking.index=(state.speaking.index+1)%SPEAK_TOPICS.length;save();renderSpeaking();break;case 'speaking-ai':prepareAI('speaking');break;case 'speak-play':playSpeechRecording();break;}});
+document.addEventListener('click',ev=>{const nav=ev.target.closest('[data-nav]');if(nav){setView(nav.dataset.nav);return;}if(ev.target.closest('#brand')){setView('home');return;}const mod=ev.target.closest('[data-module]');if(mod){setView('practice',mod.dataset.module);return;}const decl=ev.target.closest('[data-declension-filter]');if(decl){state.declensionFilter=decl.dataset.declensionFilter;state.index.noun=0;save();renderQuestion();return;}const mode=ev.target.closest('[data-declension-mode]');if(mode){state.declensionMode=mode.dataset.declensionMode;save();renderQuestion();return;}
+ const rm=ev.target.closest('[data-remove]');if(rm){const id=rm.dataset.remove;const item=state.bank.find(i=>i.id===id);if(item?.type==='pending'&&confirm(`¿Eliminar ${item.de} de tus palabras pendientes?`)){state.bank=state.bank.filter(i=>i.id!==id);save();renderWords();}return;}const a=ev.target.closest('[data-action]');if(!a)return;switch(a.dataset.action){case 'open-modules':setView('practice');break;case 'words':setView('words');break;case 'check':handleCheck();break;case 'next':nextQuestion();break;case 'retry':retryQuestion();break;case 'clear-all':clearQuestion(false);break;case 'clear-errors':clearQuestion(true);break;case 'prime-repeat':launchPrimeOther(true);break;case 'prime-next':launchPrimeOther(false);break;case 'prime-skip':skipPrimeGroup();break;case 'connector-check':checkConnectorBatch();break;case 'connector-next':newConnectorBatch();renderConnectorBatch();break;case 'pdf-review-save':commitPDFReview();break;case 'pdf-review-cancel':previewPDF=null;document.getElementById('pdfReviewPanel').innerHTML='';break;case 'clear-old-pdfs':clearLegacyPDFs();break;case 'ai-copy':copyAIPrompt();break;case 'ai-close':document.getElementById('aiDialog')?.remove();break;case 'export':exportData();break;case 'toggle-translation':{const item=currentItem(currentModule);if(item){const k=qid(item);state.translationReveal[k]=!state.translationReveal[k];save();renderQuestion();}break;}case 'pdf-open':openReadingPDF();break;case 'pdf-clear':clearReadingPDF();break;case 'reading-ai':prepareAI('reading');break;case 'writing-ai':prepareAI('writing');break;case 'writing-new-ai':prepareAI('writing-prompt');break;case 'listen-play':playGerman();break;case 'listen-transcript':toggleTranscript();break;case 'listen-check':checkListening();break;case 'listen-next':state.listening.index=(state.listening.index+1)%HEARING.length;save();renderListening();break;case 'audio-open':openLocalAudio();break;case 'audio-clear':clearLocalAudio();break;case 'speak-start':startSpeechRecording();break;case 'speak-stop':stopSpeechRecording();break;case 'speak-next':state.speaking.index=(state.speaking.index+1)%SPEAK_TOPICS.length;save();renderSpeaking();break;case 'speaking-ai':prepareAI('speaking');break;case 'speak-play':playSpeechRecording();break;}});
 window.addEventListener('online',updateStatus);window.addEventListener('offline',updateStatus);
 updateStatus();render();
 if('serviceWorker' in navigator&&location.protocol==='https:'||('serviceWorker' in navigator&&location.hostname==='localhost')){
